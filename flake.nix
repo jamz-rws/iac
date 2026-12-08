@@ -1,0 +1,58 @@
+{
+  description = "The redwood node: serves redwoodsociety.org and runs Postgres";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    disko = {
+      url = "github:nix-community/disko/latest";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    site = {
+      url = "github:jamz-rws/redwoodsociety.org";
+      flake = false;
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      disko,
+      site,
+    }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      sitePackage = pkgs.callPackage ./pkgs/site.nix { src = site; };
+    in
+    {
+      nixosConfigurations.redwood = nixpkgs.lib.nixosSystem {
+        specialArgs.site = sitePackage;
+        modules = [
+          disko.nixosModules.disko
+          ./hosts/redwood
+        ];
+      };
+
+      packages.${system}.site = sitePackage;
+
+      checks.${system} = {
+        node = import ./tests/node.nix {
+          inherit pkgs;
+          site = sitePackage;
+        };
+        lint =
+          pkgs.runCommand "lint"
+            {
+              nativeBuildInputs = [
+                pkgs.nixfmt
+                pkgs.statix
+                pkgs.deadnix
+              ];
+            }
+            "cd ${self} && nixfmt --check $(find . -name '*.nix') && statix check . && deadnix --fail . && touch $out";
+      };
+
+      formatter.${system} = pkgs.nixfmt-tree;
+    };
+}

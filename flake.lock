@@ -1,0 +1,66 @@
+{
+  "nodes": {
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1768920986,
+        "narHash": "sha256-CNzzBsRhq7gg4BMBuTDObiWDH/rFYHEuDRVOwCcwXw4=",
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "de5708739256238fb912c62f03988815db89ec9a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "ref": "latest",
+        "repo": "disko",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796288735,
+        "narHash": "sha256-T8KUB70oTLD9fjeCP0yS2gNVD4FiVTParnFUtZy42oI=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "disko": "disko",
+        "nixpkgs": "nixpkgs",
+        "site": "site"
+      }
+    },
+    "site": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796369454,
+        "narHash": "sha256-itk/nSsP5WnDLR/NbFh0PXRpqeqs9JqQ/ebi1bRYJkY=",
+        "owner": "jamz-rws",
+        "repo": "redwoodsociety.org",
+        "rev": "d9c1d233b9e7f4518a97f5de85f4a91faebb5d04",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jamz-rws",
+        "repo": "redwoodsociety.org",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
