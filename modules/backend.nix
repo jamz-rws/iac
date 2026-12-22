@@ -1,5 +1,6 @@
 # The site's backend: member accounts, stored in Postgres. It listens on
-# localhost only. Caddy passes /trpc/ to it and serves everything else itself.
+# localhost only. Caddy passes /trpc/, /calendar/, and /a/ to it and serves
+# everything else itself.
 {
   config,
   lib,
@@ -68,6 +69,8 @@ in
 
   services.caddy.virtualHosts.${domain}.extraConfig = ''
     reverse_proxy /trpc/* 127.0.0.1:${port}
+    reverse_proxy /calendar/* 127.0.0.1:${port}
+    reverse_proxy /a/* 127.0.0.1:${port}
   '';
 
   # `redwood-first-admin`, for the owner to run once on a new server.
