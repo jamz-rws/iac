@@ -50,7 +50,7 @@
     isNormalUser = true;
     extraGroups = [ "wheel" ];
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGrnyv4J5o3IyhvEhl+K88T9XVr0f7HKpj3S6UtZ2B59 jamz@redwoodsociety.org"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGGJ073uBkEY+UmaR4CvswHorcd/FG6oYYaCmxDrrNCg redwood"
     ];
   };
   # jamz has no password (there are no secrets in this repo), so sudo cannot
