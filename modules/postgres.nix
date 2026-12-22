@@ -20,8 +20,7 @@
     settings.listen_addresses = lib.mkForce "";
   };
 
-  # The OS user that peer auth maps to the role. Whatever consumes the
-  # database later runs as this user.
+  # The OS user that peer auth maps to the role. The backend runs as this user.
   users.users.redwood = {
     isSystemUser = true;
     group = "redwood";

@@ -1,6 +1,6 @@
 # Redwood Society infrastructure
 
-The NixOS configuration for `redwood`, one physical x86_64 server. It serves [redwoodsociety.org](https://redwoodsociety.org) with Caddy, which gets its TLS certificate from Let's Encrypt, and runs Postgres. Nothing uses the database yet.
+The NixOS configuration for `redwood`, one physical x86_64 server. It serves [redwoodsociety.org](https://redwoodsociety.org) with Caddy, which gets its TLS certificate from Let's Encrypt, and runs the site's backend for member accounts, which stores them in Postgres.
 
 The node updates itself. Every 5 minutes it builds the `main` branch of this repo and switches to it. It builds on the box; there is no binary cache of our own.
 
@@ -16,13 +16,14 @@ A site merge reaches the node within about 25 minutes. No credentials exist anyw
 | Path                        | What it is                                    |
 | --------------------------- | --------------------------------------------- |
 | `flake.nix`                 | Inputs (nixpkgs, disko, the site) and outputs |
-| `pkgs/site.nix`             | The site, built from its lockfile             |
+| `pkgs/site.nix`             | The site and its backend                      |
 | `modules/base.nix`          | SSH, firewall, admin user, self-upgrades      |
 | `modules/web.nix`           | Caddy serving the site                        |
 | `modules/postgres.nix`      | Postgres and its nightly backup               |
+| `modules/backend.nix`       | The backend service, and Caddy's route to it  |
 | `hosts/redwood/default.nix` | The host: hostname, domain, boot              |
 | `hosts/redwood/disko.nix`   | The disk layout                               |
-| `tests/node.nix`            | VM test of the three modules                  |
+| `tests/node.nix`            | VM test of the four modules                   |
 
 ## Develop
 
@@ -43,12 +44,22 @@ On Linux with Nix installed, the targets run Nix directly. Anywhere else, includ
 
 The container has no KVM, so `make check` there evaluates the VM test without booting it. CI boots it.
 
-## First install on the hardware
+## Create the first admin
 
-This erases the disk you name.
+Once, on a new server, log in with SSH and run:
+
+```sh
+redwood-first-admin
+```
+
+It prints an invite link that works once, for 7 days. Open it to choose a username and password. Then invite a second admin at `/members/`: if a lone admin forgets their password, nobody can make them a reset link.
+
+## Reinstalling
+
+The server is already installed. These steps are for replacing it. They erase the disk you name, including the database.
 
 1. Boot the stock NixOS minimal installer from USB on the box. Get it on the network.
-2. Find the disk with `lsblk`. Update `device` in `hosts/redwood/disko.nix` to match and merge that, so the node's own config agrees with the disk.
+2. Find the disk with `lsblk`. If it is not `/dev/nvme0n1`, change `device` in `hosts/redwood/disko.nix` and merge that, so the node's own config agrees with the disk.
 3. Optionally run `nixos-generate-config --no-filesystems --show-hardware-config` and copy the kernel modules and CPU microcode settings into `hosts/redwood/default.nix`. The generic list there boots most machines.
 4. Install. `--disk main` names the disk in `disko.nix`; `--write-efi-boot-entries` makes the box boot the new system.
 
@@ -59,22 +70,16 @@ This erases the disk you name.
 
 5. Remove the USB stick, reboot, and `ssh jamz@<ip>`.
 
-## Cutover from GitHub Pages
-
-1. Bring the node up. If it is behind a home router, forward ports 80 and 443 to it.
-2. Test it before DNS moves: `curl --resolve redwoodsociety.org:443:<ip> https://redwoodsociety.org/`. Caddy cannot get a certificate until DNS points at the node, so expect TLS errors until step 3, then a short window while the certificate is issued.
-3. Point the `redwoodsociety.org` A (and AAAA, if the node has IPv6) records at the node.
-4. In the site repo, delete `.github/workflows/pages.yml` and `web/public/CNAME`, then turn off Pages in its settings.
-
 ## Rollback
 
 On the node, `sudo nixos-rebuild switch --rollback`, or pick the previous generation in the boot menu. That lasts only until the next upgrade, at most 5 minutes later, so also revert the bad commit on `main`, or stop `nixos-upgrade.timer` first.
+
+This does not undo database migrations. The older backend runs against the newer tables, so a migration has to keep working with the version before it.
 
 ## Known limits
 
 - No automatic health-checked rollback. A system that builds but misbehaves stays until someone acts.
 - Postgres data is not rolled back with the system, and its backups are on the same disk. There is no off-box copy yet.
 - The repo must stay public, or the node needs a token to pull it.
-- Nothing consumes the database yet.
 
 The code is [MIT-0](LICENSE).

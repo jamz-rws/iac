@@ -14,7 +14,8 @@ This repo describes one physical server, named `redwood`, as code. The server:
 
 - serves the static website [redwoodsociety.org](https://redwoodsociety.org) with the Caddy web server,
   which obtains and renews its own TLS certificate from Let's Encrypt;
-- runs a PostgreSQL 19 database named `redwood`, which nothing uses yet;
+- runs the site's backend, a small Node program for member accounts, reached at `/trpc/` through Caddy;
+- runs a PostgreSQL 19 database named `redwood`, which holds those accounts;
 - updates itself every 5 minutes from the `main` branch of this repo, with no human or CI pushing to it.
 
 **Merging to `main` is the deploy.** There is no deploy command, no deploy workflow, and no credentials.
@@ -89,13 +90,14 @@ repos are public and must stay public.
 | --- | --- |
 | `flake.nix` | Inputs (`nixpkgs`, `disko`, `site`) and outputs (see below) |
 | `flake.lock` | Exact pinned commit of every input. Generated; never hand-edit |
-| `pkgs/site.nix` | Recipe that builds the website from the site repo's `package-lock.json` |
+| `pkgs/site.nix` | Recipe that builds the website and its backend from the site repo's `package-lock.json` |
 | `modules/base.nix` | Time zone, SSH, firewall, the admin user, self-upgrade, garbage collection |
 | `modules/web.nix` | Caddy serving the site. Defines the one custom option, `redwood.domain` |
 | `modules/postgres.nix` | PostgreSQL, the `redwood` database and role, nightly backup |
+| `modules/backend.nix` | The backend service, its `/trpc/` route in Caddy, and `redwood-first-admin` |
 | `hosts/redwood/default.nix` | The machine itself: hostname, domain, `www` redirect, bootloader, drivers |
 | `hosts/redwood/disko.nix` | Disk partition layout, used at install time |
-| `tests/node.nix` | Automated test that boots the three modules in a virtual machine |
+| `tests/node.nix` | Automated test that boots the four modules in a virtual machine |
 | `Makefile` | Every command you need. Run `make` to list them |
 | `.github/workflows/check.yml` | CI: lint, VM test, full build on every PR and push to `main` |
 | `.github/workflows/update.yml` | The scheduled lock bump described above |
@@ -104,7 +106,7 @@ repos are public and must stay public.
 Flake outputs, all for `x86_64-linux`:
 
 - `nixosConfigurations.redwood`: the full system. `make build` builds it.
-- `packages.x86_64-linux.site`: just the website. `make build/site` builds it.
+- `packages.x86_64-linux.site`: the website, and its backend as a second output named `server`. `make build/site` builds it.
 - `checks.x86_64-linux.lint`: `nixfmt --check`, `statix`, and `deadnix` over every `.nix` file.
 - `checks.x86_64-linux.node`: the VM test.
 - `formatter.x86_64-linux`: what `make fix` runs.
@@ -112,7 +114,8 @@ Flake outputs, all for `x86_64-linux`:
 ## What is configured, and why
 
 **Website (`pkgs/site.nix`, `modules/web.nix`).** The site is a Vite and React app that prerenders to
-static files. The recipe runs the site repo's `npm run build` with Node 24 and ships `build/web` only.
+static files. The recipe runs the site repo's `npm run build` with Node 24. It produces two separate store
+paths: the pages (`build/web`), which are all that Caddy serves, and the backend (`build/server`).
 It uses `importNpmLock`, which reads the site's lockfile directly, so there is no dependency hash to
 update when the site's dependencies change. It deletes `CNAME` and `404.html`, which exist only for
 GitHub Pages, if the site repo still produces them.
@@ -120,6 +123,13 @@ Caddy serves the result, compresses responses, and returns a real 404 for unknow
 `redwood.domain` is a bare domain name, Caddy automatically gets a certificate for it. The test sets it
 to `http://localhost` to get plain HTTP instead. `www.redwoodsociety.org` permanently redirects to the
 bare domain.
+
+**Backend (`modules/backend.nix`).** The systemd service `redwood-backend` runs the backend from the site
+repo with Node 24 (it needs 24.7 or later), as the Linux user `redwood`. Before every start it runs its
+database migrations, the scripts that create or change tables. It listens only on `127.0.0.1:3000`; Caddy
+passes `/trpc/*` to it and serves every other path from disk. It has no secrets. The service is locked down
+to the Postgres socket and localhost, so it cannot reach the internet; a feature that must will fail until
+`IPAddressAllow` changes. The rules about roles and accounts live in the site repo's `src/README.md`.
 
 **Database (`modules/postgres.nix`).** PostgreSQL 19 with one database and one role, both named
 `redwood`. It does not listen on the network at all; `lib.mkForce ""` is there because the NixOS module
@@ -136,7 +146,7 @@ garbage-collected weekly, deleting generations older than 30 days.
 
 **Host (`hosts/redwood`).** A UEFI machine booting with systemd-boot. The kernel module list is a
 generic one that boots most hardware. `disko.nix` describes one disk with a 1 GB EFI partition and an
-ext4 root; the device path in it is a placeholder until the real hardware is confirmed.
+ext4 root, on the node's NVMe drive, `/dev/nvme0n1`.
 
 ## Commands
 
@@ -263,6 +273,11 @@ socket with no host and no password (`postgresql:///redwood`).
 The standard answer is `sops-nix`: secrets are committed encrypted and decrypted on the node with its
 SSH host key. Do not improvise an alternative.
 
+**Create the first admin.** Once, on a new server: log in and run `redwood-first-admin`. It prints an invite
+link that works once, for 7 days. Open it and choose a username and password. The command refuses once an
+admin exists. Then invite a second admin from `/members/`: a lone admin who forgets their password has
+nobody to make them a reset link.
+
 **Move to a new NixOS release** (for example 26.11 to 27.05). Change the branch in `nixpkgs.url` in
 `flake.nix`, run `gmake update`, read that release's notes for breaking changes, fix what `gmake check`
 and `gmake build` report, and leave `system.stateVersion` alone. Do this in a PR, never bundled with
@@ -291,7 +306,9 @@ sudo systemctl start nixos-upgrade.service  # upgrade now instead of waiting
 readlink /run/current-system                # the store path of the running system
 nixos-rebuild list-generations              # history of system versions
 sudo nixos-rebuild switch --rollback        # go back one generation (then fix main)
-systemctl status caddy postgresql           # service health
+systemctl status caddy postgresql redwood-backend  # service health
+journalctl -u redwood-backend -e            # backend and migration logs
+redwood-first-admin                         # invite link for the first admin, on a new server only
 journalctl -u caddy -e                      # web server and certificate logs
 sudo -u redwood psql                        # a database prompt as the redwood role
 ls -l /var/backup/postgresql/               # nightly dumps
@@ -304,22 +321,30 @@ To restore the database from a dump:
 `zcat /var/backup/postgresql/redwood.sql.gz | sudo -u redwood psql redwood`. This replays the dump into
 the existing database; confirm with the owner before running it against live data.
 
-First install on the hardware and the cutover from GitHub Pages are documented step by step in
-`README.md`. Both are owner-run procedures.
+**Rolling back the system does not undo database migrations.** The older backend then runs against the newer
+tables. Migrations in the site repo must therefore keep working with the previous version: add first, and
+remove in a later deploy.
+
+Reinstalling on new hardware is documented step by step in `README.md`. It is an owner-run procedure and
+erases the database.
 
 ## What has and has not been proven
 
 - Proven in CI: the full system builds; in a VM, Caddy serves the site's `index.html` with a 200,
   returns 404 for an unknown path, and `psql` connects as `redwood`.
+- Checked in the VM by CI on every change: `/trpc/me` answers through Caddy, `redwood-first-admin` prints
+  a link, and the backend's files are not served.
 - Proven locally: the Mac container build produces the same store path as CI.
-- Never yet run on real hardware: the install, the self-upgrade, the reboot window, certificate
-  issuance, and the nightly backup. Treat the first occurrence of each as a test and watch it.
+- Seen on the real server (December 2026): the install, certificate issuance, the self-upgrade fetching
+  and building new commits, a kernel change waiting for a reboot, and a clean manual reboot into it.
+- Not yet seen on the real server: an automatic reboot in the 03:00 to 05:00 window, an upgrade applied
+  live without a reboot, the nightly backup, a restore from it, and the backend. Treat the first occurrence
+  of each as a test and watch it.
 
 ## Known limits
 
 - Nothing rolls back automatically. A system that builds and boots but misbehaves stays until someone
   acts. The VM test is the only gate, so extend it when adding anything that can break.
 - Database dumps are on the same disk as the database. There is no off-box copy yet.
-- The database has no consumer; the site is fully static.
+- A system rollback does not roll back the database.
 - Both repos must stay public, or the node and CI need credentials they do not have.
-- The disk device in `hosts/redwood/disko.nix` is a placeholder until the hardware is confirmed.
