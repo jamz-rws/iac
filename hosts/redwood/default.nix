@@ -4,6 +4,7 @@
     ../../modules/base.nix
     ../../modules/web.nix
     ../../modules/postgres.nix
+    ../../modules/backend.nix
   ];
 
   networking.hostName = "redwood";

@@ -1,8 +1,8 @@
 # Single disk, GPT: an EFI system partition and an ext4 root.
 {
   disko.devices.disk.main = {
-    # Unknown until the box is in hand. Confirm with `lsblk` on the box before
-    # installing; disko-install's `--disk main /dev/...` overrides this.
+    # The node's one NVMe disk. Before reinstalling on other hardware, confirm it
+    # with `lsblk`; disko-install's `--disk main /dev/...` overrides this.
     device = "/dev/nvme0n1";
     type = "disk";
     content = {
