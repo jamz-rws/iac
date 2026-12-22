@@ -59,14 +59,14 @@ You need this mental model to work here. Use it to explain things to the owners.
 ## How a change reaches the server
 
 ```text
-site repo main ──(update.yml, hourly: bump flake.lock, check, build, push)──> iac main
+site repo main ──(update.yml, hourly: bump flake.lock, PR, check, merge)──> iac main
 iac main ──(the node's own hourly timer: fetch, build, switch)──> redwood
 ```
 
 1. **Site changes.** `.github/workflows/update.yml` runs at minute 17 of every hour. It runs
    `nix flake update site`, which moves the `site` pin in `flake.lock` to the newest commit on the site
-   repo's `main`. If the lock changed, it runs the full check and build, and only if both pass does it
-   commit "Update the flake lock." and push straight to `main`. Every Monday at 10:41 UTC it updates all
+   repo's `main`. If the lock changed, it opens a PR from the branch `update-flake-lock`, runs
+   `check.yml` on it, and merges it only if that passes. If it fails, the PR stays open. Every Monday at 10:41 UTC it updates all
    inputs instead, which is how operating system and security updates arrive.
 2. **The node pulls.** `system.autoUpgrade` in `modules/base.nix` creates a systemd timer on the node,
    `nixos-upgrade.timer`. Hourly it fetches `github:jamz-rws/iac` anonymously, builds the system that
@@ -171,8 +171,8 @@ gitignored; ignore it.
 
 - Run `gmake check` and `gmake build` before saying a change is done. On a Mac, say plainly that the VM
   test was evaluated but not booted.
-- `main` must always build. Work on a branch and open a PR; CI must be green before merging. The only
-  thing that pushes straight to `main` is `update.yml`.
+- `main` must always build. Work on a branch and open a PR; CI must be green before merging. Nothing
+  pushes straight to `main`.
 - Never run anything that installs to or repartitions a machine (`disko`, `disko-install`,
   `nixos-install`, `nixos-anywhere`, `nixos-rebuild` against a host) unless the owner explicitly asks in
   that conversation. These erase disks.
@@ -198,10 +198,11 @@ gitignored; ignore it.
 - Commit messages are full sentences ending in a period, with a short body explaining why. Always sign
   off: `git commit -s`.
 - Branch names are `<issue>_<slug>`, for example `12_add-backups`. Put `Closes #N` in the PR body.
-- `update.yml` pushes to `main` hourly. Run `git pull --rebase` before pushing, and expect `flake.lock`
+- `update.yml` can merge to `main` hourly. Run `git pull --rebase` before pushing, and expect `flake.lock`
   to have moved underneath you.
-- Do not add branch protection that blocks direct pushes to `main` without first changing `update.yml`;
-  it would silently stop site and security updates. The comment in that workflow names the upgrade path.
+- `main` can require a PR and the `check` status. `update.yml` satisfies both, but not a required approval:
+  that would silently stop site and security updates. It also needs "Allow GitHub Actions to create and
+  approve pull requests" turned on under Settings → Actions → General.
 
 ## Gotchas that will cost you an hour
 
@@ -233,8 +234,8 @@ gitignored; ignore it.
 
 **"I merged a site change and it is not live."** Check in order: the latest `Update` workflow run
 (`gh run list -R jamz-rws/iac -w Update`); whether `flake.lock`'s `site` `rev` on `main` matches the
-site repo's newest commit; then the node (below). A failed check or build in `update.yml` means the site
-commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
+site repo's newest commit; then the node (below). A failed check, with an open "Update the flake lock." PR,
+means the site commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
 
 **Install a command-line tool on the node.** Add `environment.systemPackages = [ pkgs.htop ];` to
 `modules/base.nix` (take `pkgs` in the function arguments).
