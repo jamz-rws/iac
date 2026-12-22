@@ -30,6 +30,9 @@ pkgs.testers.runNixOSTest {
     assert me == '{"result":{"data":null}}', me
     machine.succeed("curl -sf http://localhost/login/ | cmp - ${site}/login/index.html")
     machine.succeed("redwood-first-admin | grep -q '^http://localhost/invite/#.'")
+    # /calendar/* and /a/* proxy to the backend (unknown tokens/codes return 404).
+    for path in ["calendar/no-such-token.ics", "a/no-such-code"]:
+        machine.succeed(f"test $(curl -s -o /dev/null -w '%{{http_code}}' http://localhost/{path}) = 404")
     # The backend's own files are not part of the website.
     for path in ["src/main.cjs", "server/src/main.cjs", "db/migrations/0000_accounts.sql"]:
         machine.succeed(f"test $(curl -s -o /dev/null -w '%{{http_code}}' http://localhost/{path}) = 404")

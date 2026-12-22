@@ -14,7 +14,7 @@ This repo describes one physical server, named `redwood`, as code. The server:
 
 - serves the static website [redwoodsociety.org](https://redwoodsociety.org) with the Caddy web server,
   which obtains and renews its own TLS certificate from Let's Encrypt;
-- runs the site's backend, a small Node program for member accounts, reached at `/trpc/` through Caddy;
+- runs the site's backend, a small Node program for member accounts, reached at `/trpc/`, `/calendar/`, and `/a/` through Caddy;
 - runs a PostgreSQL 19 database named `redwood`, which holds those accounts;
 - updates itself every 5 minutes from the `main` branch of this repo, with no human or CI pushing to it.
 
@@ -94,7 +94,7 @@ repos are public and must stay public.
 | `modules/base.nix` | Time zone, SSH, firewall, the admin user, self-upgrade, garbage collection |
 | `modules/web.nix` | Caddy serving the site. Defines the one custom option, `redwood.domain` |
 | `modules/postgres.nix` | PostgreSQL, the `redwood` database and role, nightly backup |
-| `modules/backend.nix` | The backend service, its `/trpc/` route in Caddy, and `redwood-first-admin` |
+| `modules/backend.nix` | The backend service, its `/trpc/`, `/calendar/`, and `/a/` routes in Caddy, and `redwood-first-admin` |
 | `hosts/redwood/default.nix` | The machine itself: hostname, domain, `www` redirect, bootloader, drivers |
 | `hosts/redwood/disko.nix` | Disk partition layout, used at install time |
 | `tests/node.nix` | Automated test that boots the four modules in a virtual machine |
@@ -127,7 +127,7 @@ bare domain.
 **Backend (`modules/backend.nix`).** The systemd service `redwood-backend` runs the backend from the site
 repo with Node 24 (it needs 24.7 or later), as the Linux user `redwood`. Before every start it runs its
 database migrations, the scripts that create or change tables. It listens only on `127.0.0.1:3000`; Caddy
-passes `/trpc/*` to it and serves every other path from disk. It has no secrets. The service is locked down
+passes `/trpc/*`, `/calendar/*`, and `/a/*` to it and serves every other path from disk. It has no secrets. The service is locked down
 to the Postgres socket and localhost, so it cannot reach the internet; a feature that must will fail until
 `IPAddressAllow` changes. The rules about roles and accounts live in the site repo's `src/README.md`.
 
@@ -332,7 +332,7 @@ erases the database.
 
 - Proven in CI: the full system builds; in a VM, Caddy serves the site's `index.html` with a 200,
   returns 404 for an unknown path, and `psql` connects as `redwood`.
-- Checked in the VM by CI on every change: `/trpc/me` answers through Caddy, `redwood-first-admin` prints
+- Checked in the VM by CI on every change: `/trpc/me` answers through Caddy, unknown `/calendar/*` and `/a/*` paths return 404 from the backend, `redwood-first-admin` prints
   a link, and the backend's files are not served.
 - Proven locally: the Mac container build produces the same store path as CI.
 - Seen on the real server (December 2026): the install, certificate issuance, the self-upgrade fetching
