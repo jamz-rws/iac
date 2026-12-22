@@ -98,6 +98,7 @@ repos are public and must stay public.
 | `Makefile` | Every command you need. Run `make` to list them |
 | `.github/workflows/check.yml` | CI: lint, VM test, full build on every PR and push to `main` |
 | `.github/workflows/update.yml` | The scheduled lock bump described above |
+| `.github/dependabot.yml` | Weekly PRs for new GitHub Actions versions. A person merges them |
 
 Flake outputs, all for `x86_64-linux`:
 
