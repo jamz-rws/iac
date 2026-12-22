@@ -184,6 +184,8 @@ gitignored; ignore it.
   repo is public, and everything in `/nix/store` is readable by every user on the node.
 - Never disable or suppress a lint rule to make a check pass. Fix the code.
 - Do not hand-edit `flake.lock`. Use the `update` targets.
+- Pin GitHub Actions by full commit hash with the version in a comment, as in `@<hash> # v7.0.1`. A tag can
+  be moved to different code; a hash cannot. Dependabot updates both.
 - Keep it minimal: no option that has only one value, no module with only one user, no tooling added
   "for later". Mark a deliberate shortcut with `# ponytail: <its ceiling>, <the upgrade path>`.
 - Comments say why, briefly. American spelling.
@@ -320,4 +322,3 @@ First install on the hardware and the cutover from GitHub Pages are documented s
 - The database has no consumer; the site is fully static.
 - Both repos must stay public, or the node and CI need credentials they do not have.
 - The disk device in `hosts/redwood/disko.nix` is a placeholder until the hardware is confirmed.
-- GitHub Actions are pinned by major tag, not by commit hash.
