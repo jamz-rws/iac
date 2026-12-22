@@ -15,10 +15,10 @@ This repo describes one physical server, named `redwood`, as code. The server:
 - serves the static website [redwoodsociety.org](https://redwoodsociety.org) with the Caddy web server,
   which obtains and renews its own TLS certificate from Let's Encrypt;
 - runs a PostgreSQL 19 database named `redwood`, which nothing uses yet;
-- updates itself every hour from the `main` branch of this repo, with no human or CI pushing to it.
+- updates itself every 5 minutes from the `main` branch of this repo, with no human or CI pushing to it.
 
 **Merging to `main` is the deploy.** There is no deploy command, no deploy workflow, and no credentials.
-Within an hour of a commit landing on `main`, the server builds that commit and switches to it. So `main`
+Within minutes of a commit landing on `main`, the server builds that commit and switches to it. So `main`
 must always build, and a careless commit to `main` is a careless change to production.
 
 The website's source lives in a separate public repo, `jamz-rws/redwoodsociety.org`. This repo pins one
@@ -59,27 +59,28 @@ You need this mental model to work here. Use it to explain things to the owners.
 ## How a change reaches the server
 
 ```text
-site repo main ──(update.yml, hourly: bump flake.lock, PR, check, merge)──> iac main
-iac main ──(the node's own hourly timer: fetch, build, switch)──> redwood
+site repo main ──(update.yml, every 15 minutes: bump flake.lock, check, PR, merge)──> iac main
+iac main ──(the node's own 5-minute timer: fetch, build, switch)──> redwood
 ```
 
-1. **Site changes.** `.github/workflows/update.yml` runs at minute 17 of every hour. It runs
+1. **Site changes.** `.github/workflows/update.yml` runs every 15 minutes. It runs
    `nix flake update site`, which moves the `site` pin in `flake.lock` to the newest commit on the site
-   repo's `main`. If the lock changed, it opens a PR from the branch `update-flake-lock`, runs
-   `check.yml` on it, and merges it only if that passes. If it fails, the PR stays open. Every Monday at 10:41 UTC it updates all
+   repo's `main`. If the lock changed, it runs the full check and build. If both pass, it opens a
+   PR from the branch `update-flake-lock` and merges it. If not, the `Update` run fails and `main` is
+   untouched. The PR may show a `Check` run awaiting approval; ignore it. Every Monday at 10:41 UTC it updates all
    inputs instead, which is how operating system and security updates arrive.
 2. **The node pulls.** `system.autoUpgrade` in `modules/base.nix` creates a systemd timer on the node,
-   `nixos-upgrade.timer`. Hourly it fetches `github:jamz-rws/iac` anonymously, builds the system that
+   `nixos-upgrade.timer`. Every 5 minutes it fetches `github:jamz-rws/iac` anonymously, builds the system that
    commit describes, and switches to it. Only services whose configuration changed are restarted.
 3. **Reboots.** If the new system has a different kernel or initrd than the one currently booted, it
    needs a reboot. Reboots are allowed only between 03:00 and 05:00 US Pacific. Outside that window the
    upgrade run registers the new system for the next boot and otherwise does nothing, so **a commit that
    changes the kernel holds back everything bundled with it until the window**. The log line is
    "Outside of configured reboot window, skipping." This is expected, not a failure. The comparison is
-   strict, so a run at exactly 03:00 does not count; the 04:00 run does.
+   strict, so a run at exactly 03:00 does not count; the 03:05 run does.
 4. **Failures are safe.** If the build fails on the node, it keeps running what it had.
 
-A site merge is live within about two hours in the normal case. Nothing in this path uses a secret; both
+A site merge is live within about 25 minutes in the normal case. GitHub can start scheduled jobs late. Nothing in this path uses a secret; both
 repos are public and must stay public.
 
 ## Layout
@@ -200,7 +201,7 @@ gitignored; ignore it.
 - Commit messages are full sentences ending in a period, with a short body explaining why. Always sign
   off: `git commit -s`.
 - Branch names are `<issue>_<slug>`, for example `12_add-backups`. Put `Closes #N` in the PR body.
-- `update.yml` can merge to `main` hourly. Run `git pull --rebase` before pushing, and expect `flake.lock`
+- `update.yml` can merge to `main` every 15 minutes. Run `git pull --rebase` before pushing, and expect `flake.lock`
   to have moved underneath you.
 - `main` can require a PR and the `check` status. `update.yml` satisfies both, but not a required approval:
   that would silently stop site and security updates. It also needs "Allow GitHub Actions to create and
@@ -223,9 +224,9 @@ gitignored; ignore it.
   `lib.mkForce value` overrides it and `lib.mkDefault value` yields to it. Use them deliberately and
   comment why.
 - **A lock bump is one-directional.** `nix flake update site` always moves to the newest site commit,
-  and `update.yml` does that hourly. You cannot hold the site at an old commit by editing this repo; the
+  and `update.yml` does that every 15 minutes. You cannot hold the site at an old commit by editing this repo; the
   fix for a bad site commit is to revert it in the site repo.
-- **Rolling back on the node lasts under an hour** unless `main` is also fixed, because the next upgrade
+- **Rolling back on the node lasts under 5 minutes** unless `main` is also fixed, because the next upgrade
   run rebuilds `main`.
 - **Editing files on the node does nothing durable.** `/etc` is generated. Change the repo.
 - **The site builds with nixpkgs' Node 24**, not the exact patch version in the site's `.nvmrc`.
@@ -236,8 +237,8 @@ gitignored; ignore it.
 
 **"I merged a site change and it is not live."** Check in order: the latest `Update` workflow run
 (`gh run list -R jamz-rws/iac -w Update`); whether `flake.lock`'s `site` `rev` on `main` matches the
-site repo's newest commit; then the node (below). A failed check, with an open "Update the flake lock." PR,
-means the site commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
+site repo's newest commit; then the node (below). A failed check or build in `update.yml` means the site
+commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
 
 **Install a command-line tool on the node.** Add `environment.systemPackages = [ pkgs.htop ];` to
 `modules/base.nix` (take `pkgs` in the function arguments).
@@ -311,7 +312,7 @@ First install on the hardware and the cutover from GitHub Pages are documented s
 - Proven in CI: the full system builds; in a VM, Caddy serves the site's `index.html` with a 200,
   returns 404 for an unknown path, and `psql` connects as `redwood`.
 - Proven locally: the Mac container build produces the same store path as CI.
-- Never yet run on real hardware: the install, the hourly self-upgrade, the reboot window, certificate
+- Never yet run on real hardware: the install, the self-upgrade, the reboot window, certificate
   issuance, and the nightly backup. Treat the first occurrence of each as a test and watch it.
 
 ## Known limits
