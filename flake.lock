@@ -47,11 +47,11 @@
     "site": {
       "flake": false,
       "locked": {
-        "lastModified": 1797979160,
-        "narHash": "sha256-ofJoseqX/CvM95DXX6fbFI60of/GdLkRb8vrgkd5yLI=",
+        "lastModified": 1797980059,
+        "narHash": "sha256-jN52j5hBtWwLVBTpw9Y8feu8ZBsSNkrRT9+ep6pErSs=",
         "owner": "jamz-rws",
         "repo": "redwoodsociety.org",
-        "rev": "764b059a3398df885a29a9fdcfa33792be6bea02",
+        "rev": "16306d10101be2974b006353b7cd18e82e8574df",
         "type": "github"
       },
       "original": {
