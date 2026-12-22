@@ -1,8 +1,8 @@
 name: Update
 
-# Hourly: pick up new site commits. Weekly: every input (nixpkgs, disko).
+# Every 15 minutes: pick up new site commits. Weekly: every input (nixpkgs, disko).
 # The bump goes through a PR that merges itself once Check passes, and the node
-# pulls it within the hour. A failed bump stays open as a PR.
+# pulls it within minutes. A failed bump stays open as a PR.
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7-59/15 * * * *"
     - cron: "41 10 * * 1"
 
 concurrency:

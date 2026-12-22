@@ -1,5 +1,5 @@
 # What every node gets: key-only SSH, a firewall, an admin user, and
-# hourly self-upgrades from the committed flake on GitHub.
+# frequent self-upgrades from the committed flake on GitHub.
 { config, ... }:
 {
   # Users are in US Pacific time, so the reboot window and the nightly
@@ -23,7 +23,7 @@
   system.autoUpgrade = {
     enable = true;
     flake = "github:jamz-rws/iac#${config.networking.hostName}";
-    dates = "hourly";
+    dates = "*:0/5"; # every 5 minutes; a run with nothing new takes seconds
     allowReboot = true;
     rebootWindow = {
       lower = "03:00";

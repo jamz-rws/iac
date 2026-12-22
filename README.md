@@ -2,14 +2,14 @@
 
 The NixOS configuration for `redwood`, one physical x86_64 server. It serves [redwoodsociety.org](https://redwoodsociety.org) with Caddy, which gets its TLS certificate from Let's Encrypt, and runs Postgres. Nothing uses the database yet.
 
-The node updates itself. Every hour it builds the `main` branch of this repo and switches to it. It builds on the box; there is no binary cache of our own.
+The node updates itself. Every 5 minutes it builds the `main` branch of this repo and switches to it. It builds on the box; there is no binary cache of our own.
 
 ```
-site repo main ──(hourly: update.yml bumps flake.lock, checks, builds)──> iac main
-iac main ──(hourly: system.autoUpgrade on the node)──> redwood
+site repo main ──(every 15 minutes: update.yml bumps flake.lock, checks, builds)──> iac main
+iac main ──(every 5 minutes: system.autoUpgrade on the node)──> redwood
 ```
 
-A site merge reaches the node within about two hours. No credentials exist anywhere: both repos are public. Reboots, when an upgrade needs one, happen between 03:00 and 05:00 Pacific. The node's clock is US Pacific (`America/Los_Angeles`), so that window and the 02:00 Postgres backup are Pacific local time.
+A site merge reaches the node within about 25 minutes. No credentials exist anywhere: both repos are public. Reboots, when an upgrade needs one, happen between 03:00 and 05:00 Pacific. The node's clock is US Pacific (`America/Los_Angeles`), so that window and the 02:00 Postgres backup are Pacific local time.
 
 ## Layout
 
@@ -68,7 +68,7 @@ This erases the disk you name.
 
 ## Rollback
 
-On the node, `sudo nixos-rebuild switch --rollback`, or pick the previous generation in the boot menu. That lasts only until the next hourly upgrade, so also revert the bad commit on `main`.
+On the node, `sudo nixos-rebuild switch --rollback`, or pick the previous generation in the boot menu. That lasts only until the next upgrade, at most 5 minutes later, so also revert the bad commit on `main`, or stop `nixos-upgrade.timer` first.
 
 ## Known limits
 
