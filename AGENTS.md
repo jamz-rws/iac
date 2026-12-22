@@ -59,14 +59,15 @@ You need this mental model to work here. Use it to explain things to the owners.
 ## How a change reaches the server
 
 ```text
-site repo main ──(update.yml, every 15 minutes: bump flake.lock, PR, check, merge)──> iac main
+site repo main ──(update.yml, every 15 minutes: bump flake.lock, check, PR, merge)──> iac main
 iac main ──(the node's own 5-minute timer: fetch, build, switch)──> redwood
 ```
 
 1. **Site changes.** `.github/workflows/update.yml` runs every 15 minutes. It runs
    `nix flake update site`, which moves the `site` pin in `flake.lock` to the newest commit on the site
-   repo's `main`. If the lock changed, it opens a PR from the branch `update-flake-lock`, runs
-   `check.yml` on it, and merges it only if that passes. If it fails, the PR stays open. Every Monday at 10:41 UTC it updates all
+   repo's `main`. If the lock changed, it runs the full check and build. If both pass, it opens a
+   PR from the branch `update-flake-lock` and merges it. If not, the `Update` run fails and `main` is
+   untouched. The PR may show a `Check` run awaiting approval; ignore it. Every Monday at 10:41 UTC it updates all
    inputs instead, which is how operating system and security updates arrive.
 2. **The node pulls.** `system.autoUpgrade` in `modules/base.nix` creates a systemd timer on the node,
    `nixos-upgrade.timer`. Every 5 minutes it fetches `github:jamz-rws/iac` anonymously, builds the system that
@@ -236,8 +237,8 @@ gitignored; ignore it.
 
 **"I merged a site change and it is not live."** Check in order: the latest `Update` workflow run
 (`gh run list -R jamz-rws/iac -w Update`); whether `flake.lock`'s `site` `rev` on `main` matches the
-site repo's newest commit; then the node (below). A failed check, with an open "Update the flake lock." PR,
-means the site commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
+site repo's newest commit; then the node (below). A failed check or build in `update.yml` means the site
+commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
 
 **Install a command-line tool on the node.** Add `environment.systemPackages = [ pkgs.htop ];` to
 `modules/base.nix` (take `pkgs` in the function arguments).

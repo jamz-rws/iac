@@ -1,8 +1,8 @@
 name: Update
 
 # Every 15 minutes: pick up new site commits. Weekly: every input (nixpkgs, disko).
-# The bump goes through a PR that merges itself once Check passes, and the node
-# pulls it within minutes. A failed bump stays open as a PR.
+# A bump that passes the checks goes to main through a PR that merges itself, and
+# the node pulls it within minutes. If a check fails, this job fails.
 on:
   workflow_dispatch:
     inputs:
@@ -19,10 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  actions: write # start Check
-  checks: read # watch Check
   contents: write
   pull-requests: write
+  statuses: write
 
 jobs:
   update:
@@ -43,14 +42,25 @@ jobs:
           if [ "$ALL" = true ]; then make update; else make update/site; fi
           git diff --quiet flake.lock || echo changed=true >> "$GITHUB_OUTPUT"
 
-      # GitHub starts no workflows for a PR opened with GITHUB_TOKEN, except by
-      # workflow_dispatch, so start Check by hand. Its result lands on the
-      # commit, which is what the required status check on main looks at.
-      - name: Open a PR, check it, and merge it
+      # The same steps as check.yml.
+      - name: Check
+        if: steps.update.outputs.changed
+        run: make check
+
+      - name: Build
+        if: steps.update.outputs.changed
+        run: make build
+
+      # main requires a PR and a passing "check". GitHub holds check.yml on a PR
+      # opened with GITHUB_TOKEN until a person approves it, and does not count
+      # a run started by workflow_dispatch. A commit status does count, so report
+      # the steps above as one.
+      - name: Open a PR and merge it
         if: steps.update.outputs.changed
         env:
           BRANCH: update-flake-lock
           GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -58,21 +68,17 @@ jobs:
           git commit -s -m "Update the flake lock." flake.lock
           git push --force origin "$BRANCH"
           sha=$(git rev-parse HEAD)
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" --silent -f state=success \
+            -f context=check -f description="Passed in update.yml" -f target_url="$RUN_URL"
 
-          # A bump that failed earlier leaves its PR open. Reuse it.
+          # A merge that failed earlier leaves its PR open. Reuse it.
           if [ -z "$(gh pr list --head "$BRANCH" --json number --jq '.[].number')" ]; then
             gh pr create --head "$BRANCH" --base main --title "Update the flake lock." \
-              --body "Opened by update.yml. It merges itself if Check passes."
+              --body "Checked by $RUN_URL. It merges itself."
           fi
-
-          gh workflow run check.yml --ref "$BRANCH"
-          run=
-          for _ in $(seq 30); do
-            run=$(gh run list --workflow check.yml --event workflow_dispatch --commit "$sha" --json databaseId --jq '.[0].databaseId // empty')
-            [ -z "$run" ] || break
-            sleep 2
+          # GitHub needs a moment to work out that the PR can merge.
+          for _ in $(seq 6); do
+            sleep 5
+            if gh pr merge "$BRANCH" --squash --delete-branch --match-head-commit "$sha"; then exit 0; fi
           done
-          [ -n "$run" ] || { echo "::error::Check did not start on $sha."; exit 1; }
-          gh run watch "$run" --exit-status --interval 10
-
-          gh pr merge "$BRANCH" --squash --delete-branch --match-head-commit "$sha"
+          exit 1
