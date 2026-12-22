@@ -23,7 +23,7 @@ buildNpmPackage {
   installPhase = ''
     runHook preInstall
     cp -r build/web $out
-    rm $out/CNAME $out/404.html
+    rm -f $out/CNAME $out/404.html
     runHook postInstall
   '';
 }

@@ -113,7 +113,7 @@ Flake outputs, all for `x86_64-linux`:
 static files. The recipe runs the site repo's `npm run build` with Node 24 and ships `build/web` only.
 It uses `importNpmLock`, which reads the site's lockfile directly, so there is no dependency hash to
 update when the site's dependencies change. It deletes `CNAME` and `404.html`, which exist only for
-GitHub Pages. If the site repo stops producing either file, the `rm` fails the build; make it `rm -f`.
+GitHub Pages, if the site repo still produces them.
 Caddy serves the result, compresses responses, and returns a real 404 for unknown paths. Because
 `redwood.domain` is a bare domain name, Caddy automatically gets a certificate for it. The test sets it
 to `http://localhost` to get plain HTTP instead. `www.redwoodsociety.org` permanently redirects to the
