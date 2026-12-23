@@ -1,0 +1,8 @@
+# Who can decrypt the secrets. Both are age forms of SSH public keys.
+keys:
+  - &admin age1xfw9vtnl6hdd5l3ecjr8qwtsmvutgevncm24f3wfm7jcwm56re8spmxnev # the shared admin key, id_redwood
+  - &redwood age1ewg40xee04zhndru5w4j8yv3m7qtmumqjs7lsgzqa0mvyy7nkcsqhvfznd # the node's /etc/ssh/ssh_host_ed25519_key
+creation_rules:
+  - path_regex: hosts/redwood/secrets\.yaml$
+    key_groups:
+      - age: [*admin, *redwood]

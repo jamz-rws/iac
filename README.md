@@ -9,7 +9,7 @@ site repo main ──(every 15 minutes: update.yml bumps flake.lock, checks, bui
 iac main ──(every 5 minutes: system.autoUpgrade on the node)──> redwood
 ```
 
-A site merge reaches the node within about 25 minutes. No credentials exist anywhere: both repos are public. Reboots, when an upgrade needs one, happen between 03:00 and 05:00 Pacific. The node's clock is US Pacific (`America/Los_Angeles`), so that window and the 02:00 Postgres backup are Pacific local time.
+A site merge reaches the node within about 25 minutes. Deploying needs no credentials: both repos are public. Reboots, when an upgrade needs one, happen between 03:00 and 05:00 Pacific. The node's clock is US Pacific (`America/Los_Angeles`), so that window and the 02:00 Postgres backup are Pacific local time.
 
 ## Layout
 
@@ -23,6 +23,7 @@ A site merge reaches the node within about 25 minutes. No credentials exist anyw
 | `modules/backend.nix`       | The backend service, and Caddy's route to it  |
 | `hosts/redwood/default.nix` | The host: hostname, domain, boot              |
 | `hosts/redwood/disko.nix`   | The disk layout                               |
+| `hosts/redwood/ddns.nix`    | Dynamic DNS, with keys in `secrets.yaml`      |
 | `tests/node.nix`            | VM test of the four modules                   |
 
 ## Develop

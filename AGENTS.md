@@ -88,7 +88,7 @@ repos are public and must stay public.
 
 | Path | What it is |
 | --- | --- |
-| `flake.nix` | Inputs (`nixpkgs`, `disko`, `site`) and outputs (see below) |
+| `flake.nix` | Inputs (`nixpkgs`, `disko`, `sops-nix`, `site`) and outputs (see below) |
 | `flake.lock` | Exact pinned commit of every input. Generated; never hand-edit |
 | `pkgs/site.nix` | Recipe that builds the website and its backend from the site repo's `package-lock.json` |
 | `modules/base.nix` | Time zone, SSH, firewall, the admin user, self-upgrade, garbage collection |
@@ -97,6 +97,9 @@ repos are public and must stay public.
 | `modules/backend.nix` | The backend service, its `/trpc/`, `/calendar/`, and `/a/` routes in Caddy, and `redwood-first-admin` |
 | `hosts/redwood/default.nix` | The machine itself: hostname, domain, `www` redirect, bootloader, drivers |
 | `hosts/redwood/disko.nix` | Disk partition layout, used at install time |
+| `hosts/redwood/ddns.nix` | Keeps the domain's DNS record on the house's changing public address |
+| `hosts/redwood/secrets.yaml` | Encrypted secrets. Edit only with `sops`, never by hand |
+| `.sops.yaml` | Which keys can decrypt the secrets |
 | `tests/node.nix` | Automated test that boots the four modules in a virtual machine |
 | `Makefile` | Every command you need. Run `make` to list them |
 | `.github/workflows/check.yml` | CI: lint, VM test, full build on every PR and push to `main` |
@@ -148,6 +151,11 @@ garbage-collected weekly, deleting generations older than 30 days.
 generic one that boots most hardware. `disko.nix` describes one disk with a 1 GB EFI partition and an
 ext4 root, on the node's NVMe drive, `/dev/nvme0n1`.
 
+**Dynamic DNS (`hosts/redwood/ddns.nix`).** The house's public address can change. Every 10 minutes
+`ddclient` looks it up and, if it moved, updates the `redwoodsociety.org` A record through Porkbun's API.
+`www` is a CNAME to that name, so it follows. The API keys are in `secrets.yaml`, encrypted. This is not in
+the VM test, which has neither the host key nor the internet.
+
 ## Commands
 
 On macOS use `gmake` everywhere (`brew install make`); the system `make` is too old and the Makefile
@@ -191,7 +199,7 @@ gitignored; ignore it.
   services how to treat existing data. It is not the system's version and is not bumped on upgrades.
 - Never change `services.postgresql.package` to a different major version as an ordinary edit. See
   "Postgres major upgrade" below.
-- Never put a secret in this repo: no passwords, tokens, or private keys, not even "temporarily". The
+- Never put an unencrypted secret in this repo: no passwords, tokens, or private keys, not even "temporarily". The
   repo is public, and everything in `/nix/store` is readable by every user on the node.
 - Never disable or suppress a lint rule to make a check pass. Fix the code.
 - Do not hand-edit `flake.lock`. Use the `update` targets.
@@ -269,9 +277,12 @@ exit), and `git add` the new file before building.
 **Give something access to the database.** Run it as the Linux user `redwood` and connect over the
 socket with no host and no password (`postgresql:///redwood`).
 
-**Add a secret (an API key, a password).** Stop and talk to the owner. Nothing here handles secrets yet.
-The standard answer is `sops-nix`: secrets are committed encrypted and decrypted on the node with its
-SSH host key. Do not improvise an alternative.
+**Add or change a secret (an API key, a password).** Talk to the owner first. Secrets are committed
+encrypted in `hosts/redwood/secrets.yaml` and decrypted on the node with its SSH host key, by `sops-nix`.
+Edit the file with
+`SOPS_AGE_KEY=$(ssh-to-age -private-key -i ~/.ssh/id_redwood) sops hosts/redwood/secrets.yaml`, and use it through `config.sops.secrets.<name>.path`, as `ddns.nix` does. Reinstalling the node gives it a new
+host key: put its age form (from `ssh-to-age`) in `.sops.yaml` and run `sops updatekeys` on the file, or
+the node cannot decrypt anything.
 
 **Create the first admin.** Once, on a new server: log in and run `redwood-first-admin`. It prints an invite
 link that works once, for 7 days. Open it and choose a username and password. The command refuses once an
@@ -308,6 +319,7 @@ nixos-rebuild list-generations              # history of system versions
 sudo nixos-rebuild switch --rollback        # go back one generation (then fix main)
 systemctl status caddy postgresql redwood-backend  # service health
 journalctl -u redwood-backend -e            # backend and migration logs
+journalctl -u ddclient -e                   # dynamic DNS updates
 redwood-first-admin                         # invite link for the first admin, on a new server only
 journalctl -u caddy -e                      # web server and certificate logs
 sudo -u redwood psql                        # a database prompt as the redwood role
