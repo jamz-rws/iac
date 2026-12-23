@@ -7,6 +7,10 @@
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     site = {
       url = "github:jamz-rws/redwoodsociety.org";
       flake = false;
@@ -18,6 +22,7 @@
       self,
       nixpkgs,
       disko,
+      sops-nix,
       site,
     }:
     let
@@ -30,6 +35,7 @@
         specialArgs.site = sitePackage;
         modules = [
           disko.nixosModules.disko
+          sops-nix.nixosModules.sops
           ./hosts/redwood
         ];
       };

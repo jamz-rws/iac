@@ -1,6 +1,7 @@
 {
   imports = [
     ./disko.nix
+    ./ddns.nix
     ../../modules/base.nix
     ../../modules/web.nix
     ../../modules/postgres.nix
