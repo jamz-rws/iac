@@ -1,15 +1,20 @@
 # Boots the node's modules in a VM (no disko, no bootloader) and checks the
-# site, the database, and the backend. Needs KVM.
-{ pkgs, site }:
+# site, the databases, the backend, and Quark. Needs KVM.
+{
+  pkgs,
+  site,
+  quark,
+}:
 pkgs.testers.runNixOSTest {
   name = "node";
-  node.specialArgs = { inherit site; };
+  node.specialArgs = { inherit site quark; };
   nodes.machine = {
     imports = [
       ../modules/base.nix
       ../modules/web.nix
       ../modules/postgres.nix
       ../modules/backend.nix
+      ../modules/quark.nix
     ];
     # Plain HTTP: the VM cannot get an ACME certificate.
     redwood.domain = "http://localhost";
@@ -36,5 +41,19 @@ pkgs.testers.runNixOSTest {
     # The backend's own files are not part of the website.
     for path in ["src/main.cjs", "server/src/main.cjs", "db/migrations/0000_accounts.sql"]:
         machine.succeed(f"test $(curl -s -o /dev/null -w '%{{http_code}}' http://localhost/{path}) = 404")
+
+    machine.wait_for_unit("quark.service")
+    machine.wait_until_succeeds("curl -sf http://localhost:8080/api/v0/health | grep -q '\"healthy\":true'", timeout=120)
+    machine.succeed("curl -sf http://localhost:8080/ | grep -q flutter_bootstrap.js")
+    machine.succeed("curl -sf -H 'Host: quark.localhost' http://localhost/ | grep -q flutter_bootstrap.js")
+    # Each service reaches only its own database.
+    machine.succeed("runuser -u quark -- psql -tAc 'select 1' | grep -qx 1")
+    table = machine.succeed(
+        "runuser -u redwood -- psql -tAc \"select format('%I.%I', schemaname, tablename) from pg_tables "
+        "where schemaname not in ('pg_catalog', 'information_schema') limit 1\""
+    ).strip()
+    assert table, "the redwood database has no tables"
+    machine.succeed(f"runuser -u redwood -- psql -tAc 'select count(*) from {table}'")
+    machine.fail(f"runuser -u quark -- psql redwood -tAc 'select count(*) from {table}'")
   '';
 }
