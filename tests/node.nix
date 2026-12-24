@@ -1,5 +1,5 @@
 # Boots the node's modules in a VM (no disko, no bootloader) and checks the
-# site, the databases, the backend, and Quark. Needs KVM.
+# site, the databases, maps/routing, the backend, and Quark. Needs KVM.
 {
   pkgs,
   site,
@@ -13,6 +13,7 @@ pkgs.testers.runNixOSTest {
       ../modules/base.nix
       ../modules/web.nix
       ../modules/postgres.nix
+      ../modules/maps.nix
       ../modules/backend.nix
       ../modules/quark.nix
     ];
@@ -38,6 +39,13 @@ pkgs.testers.runNixOSTest {
     # /calendar/*, /rss/*, and /a/* proxy to the backend (unknown tokens/codes return 404).
     for path in ["calendar/no-such-token.ics", "rss/no-such-token.xml", "a/no-such-code"]:
         machine.succeed(f"test $(curl -s -o /dev/null -w '%{{http_code}}' http://localhost/{path}) = 404")
+    # /maps/* serves static archives with HTTP Range support; Valhalla skips cleanly without tiles.
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' http://localhost/maps/no-such-file.pmtiles) = 404")
+    machine.succeed("printf '0123456789abcdef' > /var/lib/redwood-maps/probe.pmtiles")
+    machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-7' http://localhost/maps/probe.pmtiles) = 206")
+    machine.succeed("valhalla_service --version")
+    machine.succeed("test $(systemctl show -p ActiveState --value valhalla.service) != failed")
+    machine.succeed("systemctl is-enabled redwood-sync-maps.timer | grep -qx enabled")
     # The backend's own files are not part of the website.
     for path in ["src/main.cjs", "server/src/main.cjs", "db/migrations/0000_accounts.sql"]:
         machine.succeed(f"test $(curl -s -o /dev/null -w '%{{http_code}}' http://localhost/{path}) = 404")

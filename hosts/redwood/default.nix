@@ -5,6 +5,7 @@
     ../../modules/base.nix
     ../../modules/web.nix
     ../../modules/postgres.nix
+    ../../modules/maps.nix
     ../../modules/backend.nix
     ../../modules/quark.nix
   ];
