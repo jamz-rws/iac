@@ -15,16 +15,17 @@ A site merge reaches the node within about 25 minutes. Deploying needs no creden
 
 | Path                        | What it is                                    |
 | --------------------------- | --------------------------------------------- |
-| `flake.nix`                 | Inputs (nixpkgs, disko, the site) and outputs |
+| `flake.nix`                 | Inputs (nixpkgs, disko, Quark, the site)      |
 | `pkgs/site.nix`             | The site and its backend                      |
 | `modules/base.nix`          | SSH, firewall, admin user, self-upgrades      |
 | `modules/web.nix`           | Caddy serving the site                        |
 | `modules/postgres.nix`      | Postgres and its nightly backup               |
+| `modules/quark.nix`         | Quark, a private cloud, and its database      |
 | `modules/backend.nix`       | The backend service, and Caddy's route to it  |
 | `hosts/redwood/default.nix` | The host: hostname, domain, boot              |
 | `hosts/redwood/disko.nix`   | The disk layout                               |
 | `hosts/redwood/ddns.nix`    | Dynamic DNS, with keys in `secrets.yaml`      |
-| `tests/node.nix`            | VM test of the four modules                   |
+| `tests/node.nix`            | VM test of the five modules                   |
 
 ## Develop
 

@@ -16,6 +16,7 @@ This repo describes one physical server, named `redwood`, as code. The server:
   which obtains and renews its own TLS certificate from Let's Encrypt;
 - runs the site's backend, a small Node program for member accounts, reached at `/trpc/`, `/calendar/`, and `/a/` through Caddy;
 - runs a PostgreSQL 19 database named `redwood`, which holds those accounts;
+- runs [Quark](https://github.com/autobutler-org/quark), a private cloud for files and photos, at `quark.redwoodsociety.org` through Caddy;
 - updates itself every 5 minutes from the `main` branch of this repo, with no human or CI pushing to it.
 
 **Merging to `main` is the deploy.** There is no deploy command, no deploy workflow, and no credentials.
@@ -88,19 +89,20 @@ repos are public and must stay public.
 
 | Path | What it is |
 | --- | --- |
-| `flake.nix` | Inputs (`nixpkgs`, `disko`, `sops-nix`, `site`) and outputs (see below) |
+| `flake.nix` | Inputs (`nixpkgs`, `disko`, `sops-nix`, `quark`, `site`) and outputs (see below) |
 | `flake.lock` | Exact pinned commit of every input. Generated; never hand-edit |
 | `pkgs/site.nix` | Recipe that builds the website and its backend from the site repo's `package-lock.json` |
 | `modules/base.nix` | Time zone, SSH, firewall, the admin user, self-upgrade, garbage collection |
 | `modules/web.nix` | Caddy serving the site. Defines the one custom option, `redwood.domain` |
 | `modules/postgres.nix` | PostgreSQL, the `redwood` database and role, nightly backup |
+| `modules/quark.nix` | Quark, a private cloud for files and photos, with its own database |
 | `modules/backend.nix` | The backend service, its `/trpc/`, `/calendar/`, and `/a/` routes in Caddy, and `redwood-first-admin` |
 | `hosts/redwood/default.nix` | The machine itself: hostname, domain, `www` redirect, bootloader, drivers |
 | `hosts/redwood/disko.nix` | Disk partition layout, used at install time |
 | `hosts/redwood/ddns.nix` | Keeps the domain's DNS record on the house's changing public address |
 | `hosts/redwood/secrets.yaml` | Encrypted secrets. Edit only with `sops`, never by hand |
 | `.sops.yaml` | Which keys can decrypt the secrets |
-| `tests/node.nix` | Automated test that boots the four modules in a virtual machine |
+| `tests/node.nix` | Automated test that boots the five modules in a virtual machine |
 | `Makefile` | Every command you need. Run `make` to list them |
 | `.github/workflows/check.yml` | CI: lint, VM test, full build on every PR and push to `main` |
 | `.github/workflows/update.yml` | The scheduled lock bump described above |
@@ -141,6 +143,13 @@ otherwise forces `localhost`. Access is by "peer authentication" over the local 
 database must run as that Linux user. A compressed dump is written nightly at 02:00 Pacific to
 `/var/backup/postgresql/` on the same disk.
 
+**Quark (`modules/quark.nix`).** A private cloud for files and photos. The systemd service `quark` runs as the Linux
+user `quark` and uses its own database, also named `quark`, on the same PostgreSQL. It cannot read the `redwood`
+tables. It serves plain HTTP on port 8080, which
+the firewall keeps closed, and Caddy passes `quark.redwoodsociety.org` to it. Uploaded files are in `/var/lib/quark`
+and are **not** in the nightly dump, which covers only the database. The `quark` input follows Quark's `nix-release`
+branch, which gets one commit per release, so the weekly update moves it to the newest release.
+
 **Base (`modules/base.nix`).** SSH accepts keys only, never passwords, and never root. The single admin
 user is `jamz`, whose public key is in the file. `jamz` has no password, so `sudo` does not ask for one;
 the SSH key is the only credential. The firewall allows inbound TCP 22, 80, and 443 and nothing else.
@@ -153,7 +162,8 @@ ext4 root, on the node's NVMe drive, `/dev/nvme0n1`.
 
 **Dynamic DNS (`hosts/redwood/ddns.nix`).** The house's public address can change. Every 10 minutes
 `ddclient` looks it up and, if it moved, updates the `redwoodsociety.org` A record through Porkbun's API.
-`www` is a CNAME to that name, so it follows. The API keys are in `secrets.yaml`, encrypted. This is not in
+`www` and `quark` are CNAMEs to that name, so they follow. `ddclient` cannot create a record, so the `quark-dns`
+service creates the `quark` one at boot if it is missing (`journalctl -u quark-dns`). The API keys are in `secrets.yaml`, encrypted. This is not in
 the VM test, which has neither the host key nor the internet.
 
 ## Commands
@@ -289,6 +299,13 @@ link that works once, for 7 days. Open it and choose a username and password. Th
 admin exists. Then invite a second admin from `/members/`: a lone admin who forgets their password has
 nobody to make them a reset link.
 
+**Update Quark sooner than the weekly update.** Run the Update workflow with every input:
+`gh workflow run Update -R jamz-rws/iac -f all=true`. Quark changes its database tables when it starts, and rolling
+back the system does not undo that.
+
+**Set up Quark, once.** Open <https://quark.redwoodsociety.org> and create the first account, which is the admin.
+Do it soon after the first deploy: until then, anyone who opens the address can.
+
 **Move to a new NixOS release** (for example 26.11 to 27.05). Change the branch in `nixpkgs.url` in
 `flake.nix`, run `gmake update`, read that release's notes for breaking changes, fix what `gmake check`
 and `gmake build` report, and leave `system.stateVersion` alone. Do this in a PR, never bundled with
@@ -317,7 +334,8 @@ sudo systemctl start nixos-upgrade.service  # upgrade now instead of waiting
 readlink /run/current-system                # the store path of the running system
 nixos-rebuild list-generations              # history of system versions
 sudo nixos-rebuild switch --rollback        # go back one generation (then fix main)
-systemctl status caddy postgresql redwood-backend  # service health
+systemctl status caddy postgresql redwood-backend quark  # service health
+journalctl -u quark -e                      # Quark logs
 journalctl -u redwood-backend -e            # backend and migration logs
 journalctl -u ddclient -e                   # dynamic DNS updates
 redwood-first-admin                         # invite link for the first admin, on a new server only
@@ -357,6 +375,7 @@ erases the database.
 
 - Nothing rolls back automatically. A system that builds and boots but misbehaves stays until someone
   acts. The VM test is the only gate, so extend it when adding anything that can break.
+- Quark's uploaded files are not backed up.
 - Database dumps are on the same disk as the database. There is no off-box copy yet.
 - A system rollback does not roll back the database.
 - Both repos must stay public, or the node and CI need credentials they do not have.

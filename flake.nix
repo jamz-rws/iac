@@ -11,6 +11,10 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    quark = {
+      url = "github:autobutler-org/quark/nix-release";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     site = {
       url = "github:jamz-rws/redwoodsociety.org";
       flake = false;
@@ -23,16 +27,21 @@
       nixpkgs,
       disko,
       sops-nix,
+      quark,
       site,
     }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       sitePackage = pkgs.callPackage ./pkgs/site.nix { src = site; };
+      quarkPackage = quark.packages.${system}.default;
     in
     {
       nixosConfigurations.redwood = nixpkgs.lib.nixosSystem {
-        specialArgs.site = sitePackage;
+        specialArgs = {
+          site = sitePackage;
+          quark = quarkPackage;
+        };
         modules = [
           disko.nixosModules.disko
           sops-nix.nixosModules.sops
@@ -46,6 +55,7 @@
         node = import ./tests/node.nix {
           inherit pkgs;
           site = sitePackage;
+          quark = quarkPackage;
         };
         lint =
           pkgs.runCommand "lint"

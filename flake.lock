@@ -37,10 +37,32 @@
         "type": "github"
       }
     },
+    "quark": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798092189,
+        "narHash": "sha256-ehilUej26F2SORNcpxH29w2wr3iB8pjZCJDhVmO1lkI=",
+        "owner": "autobutler-org",
+        "repo": "quark",
+        "rev": "f57a46c1d98448154bd64134cd163c6fbc94eae1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "autobutler-org",
+        "ref": "nix-release",
+        "repo": "quark",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "disko": "disko",
         "nixpkgs": "nixpkgs",
+        "quark": "quark",
         "site": "site",
         "sops-nix": "sops-nix"
       }
