@@ -21,14 +21,21 @@ in
   systemd.services.redwood-backend = {
     description = "Redwood Society backend";
     wantedBy = [ "multi-user.target" ];
-    # wants, not requires: if Postgres is late or restarts, keep retrying.
-    wants = [ "postgresql.target" ];
-    after = [ "postgresql.target" ];
+    # wants, not requires: if Postgres or Valhalla is late or restarts, keep retrying.
+    wants = [
+      "postgresql.target"
+      "valhalla.service"
+    ];
+    after = [
+      "postgresql.target"
+      "valhalla.service"
+    ];
     environment = {
       DATABASE_URL = databaseUrl;
       ORIGIN = origin;
       PORT = port;
       NODE_ENV = "production";
+      VALHALLA_URL = "http://127.0.0.1:8002";
     };
     serviceConfig = {
       User = "redwood";

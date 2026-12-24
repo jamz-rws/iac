@@ -95,14 +95,15 @@ repos are public and must stay public.
 | `modules/base.nix` | Time zone, SSH, firewall, the admin user, self-upgrade, garbage collection |
 | `modules/web.nix` | Caddy serving the site. Defines the one custom option, `redwood.domain` |
 | `modules/postgres.nix` | PostgreSQL, the `redwood` database and role, nightly backup |
+| `modules/maps.nix` | Static `/maps/*` hosting for NorCal PMTiles/glyphs/sprites, loopback-only Valhalla service, and `redwood-sync-maps` |
 | `modules/quark.nix` | Quark, a private cloud for files and photos, with its own database |
-| `modules/backend.nix` | The backend service, its `/trpc/`, `/calendar/`, and `/a/` routes in Caddy, and `redwood-first-admin` |
+| `modules/backend.nix` | The backend service, its `/trpc/`, `/calendar/`, `/rss/`, and `/a/` routes in Caddy, and `redwood-first-admin` |
 | `hosts/redwood/default.nix` | The machine itself: hostname, domain, `www` redirect, bootloader, drivers |
 | `hosts/redwood/disko.nix` | Disk partition layout, used at install time |
 | `hosts/redwood/ddns.nix` | Keeps the domain's DNS record on the house's changing public address |
 | `hosts/redwood/secrets.yaml` | Encrypted secrets. Edit only with `sops`, never by hand |
 | `.sops.yaml` | Which keys can decrypt the secrets |
-| `tests/node.nix` | Automated test that boots the five modules in a virtual machine |
+| `tests/node.nix` | Automated test that boots the six modules in a virtual machine |
 | `Makefile` | Every command you need. Run `make` to list them |
 | `.github/workflows/check.yml` | CI: lint, VM test, full build on every PR and push to `main` |
 | `.github/workflows/update.yml` | The scheduled lock bump described above |
@@ -128,6 +129,15 @@ Caddy serves the result, compresses responses, and returns a real 404 for unknow
 `redwood.domain` is a bare domain name, Caddy automatically gets a certificate for it. The test sets it
 to `http://localhost` to get plain HTTP instead. `www.redwoodsociety.org` permanently redirects to the
 bare domain.
+
+**Maps and routing (`modules/maps.nix`).** Caddy serves static Northern California vector map tiles
+(`.pmtiles` with HTTP Range support), Protomaps glyphs, and sprites from `/var/lib/redwood-maps` under
+`/maps/*`. The `valhalla` systemd service runs `pkgs.valhalla` on `127.0.0.1:8002` with network access
+denied outside localhost (`IPAddressDeny = "any"`) and skips startup until `valhalla_tiles.tar` exists.
+`redwood-sync-maps.timer` runs automatically on startup (2 minutes after boot) and daily at 03:30 Pacific
+to download the latest Protomaps extract, glyphs/sprites, and Geofabrik NorCal OSM extract, build Valhalla
+routing tiles, and import hangout POIs into Postgres. It skips unchanged Protomaps builds unless invoked
+manually as `sudo redwood-sync-maps --force`.
 
 **Backend (`modules/backend.nix`).** The systemd service `redwood-backend` runs the backend from the site
 repo with Node 24 (it needs 24.7 or later), as the Linux user `redwood`. Before every start it runs its
@@ -334,8 +344,11 @@ sudo systemctl start nixos-upgrade.service  # upgrade now instead of waiting
 readlink /run/current-system                # the store path of the running system
 nixos-rebuild list-generations              # history of system versions
 sudo nixos-rebuild switch --rollback        # go back one generation (then fix main)
-systemctl status caddy postgresql redwood-backend quark  # service health
+systemctl status caddy postgresql redwood-backend valhalla quark  # service health
 journalctl -u quark -e                      # Quark logs
+journalctl -u valhalla -e                   # Valhalla routing logs
+journalctl -u redwood-sync-maps -e          # map tile and places sync logs
+systemctl status redwood-sync-maps.timer    # when the next map sync runs
 journalctl -u redwood-backend -e            # backend and migration logs
 journalctl -u ddclient -e                   # dynamic DNS updates
 redwood-first-admin                         # invite link for the first admin, on a new server only
