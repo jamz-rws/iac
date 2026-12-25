@@ -46,6 +46,10 @@ pkgs.testers.runNixOSTest {
     machine.succeed("test $(curl -s -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-7' http://localhost/maps/probe.pmtiles) = 206")
     machine.succeed("valhalla_service --version")
     machine.succeed("test $(systemctl show -p ActiveState --value valhalla.service) != failed")
+    # With tiles, even an empty archive, it runs and answers under its sandbox.
+    machine.succeed("tar cf /var/lib/valhalla/valhalla_tiles.tar -T /dev/null")
+    machine.succeed("systemctl start valhalla.service")
+    machine.wait_until_succeeds("curl -sf http://127.0.0.1:8002/status | grep -q version", timeout=60)
     machine.succeed("systemctl is-enabled redwood-sync-maps.timer | grep -qx enabled")
     # The backend's own files are not part of the website.
     for path in ["src/main.cjs", "server/src/main.cjs", "db/migrations/0000_accounts.sql"]:

@@ -202,9 +202,12 @@ in
 
           IPAddressAllow = "localhost";
           IPAddressDeny = "any";
+          # ZeroMQ lists the network interfaces over netlink when it binds, and
+          # aborts without it.
           RestrictAddressFamilies = [
             "AF_UNIX"
             "AF_INET"
+            "AF_NETLINK"
           ];
           CapabilityBoundingSet = "";
           LockPersonality = true;
