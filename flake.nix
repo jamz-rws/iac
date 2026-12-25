@@ -34,17 +34,14 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       sitePackage = pkgs.callPackage ./pkgs/site.nix { src = site; };
-      quarkPackage = quark.packages.${system}.default;
     in
     {
       nixosConfigurations.redwood = nixpkgs.lib.nixosSystem {
-        specialArgs = {
-          site = sitePackage;
-          quark = quarkPackage;
-        };
+        specialArgs.site = sitePackage;
         modules = [
           disko.nixosModules.disko
           sops-nix.nixosModules.sops
+          quark.nixosModules.default
           ./hosts/redwood
         ];
       };
@@ -55,7 +52,7 @@
         node = import ./tests/node.nix {
           inherit pkgs;
           site = sitePackage;
-          quark = quarkPackage;
+          quarkModule = quark.nixosModules.default;
         };
         lint =
           pkgs.runCommand "lint"
