@@ -153,7 +153,9 @@ otherwise forces `localhost`. Access is by "peer authentication" over the local 
 database must run as that Linux user. A compressed dump is written nightly at 02:00 Pacific to
 `/var/backup/postgresql/` on the same disk.
 
-**Quark (`modules/quark.nix`).** A private cloud for files and photos. The systemd service `quark` runs as the Linux
+**Quark (`modules/quark.nix`).** A private cloud for files and photos. Quark's own NixOS module, `services.quark` from the
+`quark` input, defines the service, its user, and its database; `modules/quark.nix` turns it on and adds what is
+specific to this server. The systemd service `quark` runs as the Linux
 user `quark` and uses its own database, also named `quark`, on the same PostgreSQL. It cannot read the `redwood`
 tables. It serves plain HTTP on port 8080, which
 the firewall keeps closed, and Caddy passes `quark.redwoodsociety.org` to it. Uploaded files are in `/var/lib/quark`

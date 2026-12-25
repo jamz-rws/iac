@@ -3,13 +3,14 @@
 {
   pkgs,
   site,
-  quark,
+  quarkModule,
 }:
 pkgs.testers.runNixOSTest {
   name = "node";
-  node.specialArgs = { inherit site quark; };
+  node.specialArgs = { inherit site; };
   nodes.machine = {
     imports = [
+      quarkModule
       ../modules/base.nix
       ../modules/web.nix
       ../modules/postgres.nix
