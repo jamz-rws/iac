@@ -77,8 +77,8 @@ format: want-$(RUNNER) ## Format every Nix file
 
 ##@ Inputs
 
-update: want-$(RUNNER) ## Update every flake input
-	$(NIX) flake update
+update: want-$(RUNNER) ## Update every flake input, or only INPUTS="quark site"
+	$(NIX) flake update $(INPUTS)
 
 update/site: want-$(RUNNER) ## Update only the site input
 	$(NIX) flake update site
