@@ -44,11 +44,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798389234,
-        "narHash": "sha256-26yWNL+SaMs7wwYYJBrRjyJuUMWMiJeJY9BoKuniSzg=",
+        "lastModified": 1798463494,
+        "narHash": "sha256-dGV44HwjNR+6sbE3svxNyIzNzkS81arHTKH25BX7fS0=",
         "owner": "autobutler-org",
         "repo": "quark",
-        "rev": "274d04ddd01d1713f16dcf7fe205c17a73519236",
+        "rev": "c817dff1101f146722bda559e8f4c883ec01790c",
         "type": "github"
       },
       "original": {
