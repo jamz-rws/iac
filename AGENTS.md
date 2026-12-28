@@ -190,6 +190,7 @@ gmake build        # build the full system for the node (the real test)
 gmake build/site   # build only the website
 gmake fix          # format all Nix files
 gmake update       # update every input in flake.lock
+gmake update INPUTS="quark site"  # update only the named inputs
 gmake update/site  # update only the site pin
 gmake shell        # a shell inside the Nix container, for ad hoc nix commands
 gmake clean        # delete result links and the container's Nix store volume
@@ -280,6 +281,9 @@ gitignored; ignore it.
 site repo's newest commit; then the node (below). A failed check or build in `update.yml` means the site
 commit does not build under Nix; reproduce with `gmake update/site && gmake build/site`.
 
+**Update only some inputs.** The Update workflow's "Run workflow" form has a box for each input, and one for everything.
+`site` is ticked by default. An input added to `flake.nix` needs its own box in `update.yml`.
+
 **Install a command-line tool on the node.** Add `environment.systemPackages = [ pkgs.htop ];` to
 `modules/base.nix` (take `pkgs` in the function arguments).
 
@@ -311,8 +315,8 @@ link that works once, for 7 days. Open it and choose a username and password. Th
 admin exists. Then invite a second admin from `/members/`: a lone admin who forgets their password has
 nobody to make them a reset link.
 
-**Update Quark sooner than the weekly update.** Run the Update workflow with every input:
-`gh workflow run Update -R jamz-rws/iac -f all=true`. Quark changes its database tables when it starts, and rolling
+**Update Quark sooner than the weekly update.** Run the Update workflow with only `quark` ticked:
+`gh workflow run Update -R jamz-rws/iac -f quark=true -f site=false`. This leaves `nixpkgs`, and so the kernel, alone. Quark changes its database tables when it starts, and rolling
 back the system does not undo that.
 
 **Set up Quark, once.** Open <https://quark.redwoodsociety.org> and create the first account, which is the admin.

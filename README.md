@@ -35,6 +35,7 @@ make build/site   # just the site
 make check        # lint and nix flake check
 make fix          # format
 make update       # every input
+make update INPUTS="quark site"  # just these
 make update/site  # just the site
 make shell        # a shell in the Nix container
 make clean        # result links and the Nix volume

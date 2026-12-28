@@ -1,13 +1,34 @@
 name: Update
 
-# Every 15 minutes: pick up new site commits. Weekly: every input (nixpkgs, disko).
+# Every 15 minutes: pick up new site commits. Weekly: every input.
+# By hand: every input, or only the ones ticked. Keep the list in step with flake.nix.
 # A bump that passes the checks goes to main through a PR that merges itself, and
 # the node pulls it within minutes. If a check fails, this job fails.
 on:
   workflow_dispatch:
     inputs:
       all:
-        description: Update every input, not just the site
+        description: Everything (ignores the boxes below)
+        type: boolean
+        default: false
+      site:
+        description: "site: the website and its backend"
+        type: boolean
+        default: true
+      quark:
+        description: "quark: the newest Quark release"
+        type: boolean
+        default: false
+      nixpkgs:
+        description: "nixpkgs: the operating system, including the kernel"
+        type: boolean
+        default: false
+      sops-nix:
+        description: "sops-nix: secret decryption"
+        type: boolean
+        default: false
+      disko:
+        description: "disko: disk layout"
         type: boolean
         default: false
   schedule:
@@ -38,8 +59,18 @@ jobs:
         id: update
         env:
           ALL: ${{ github.event.schedule == '41 10 * * 1' || inputs.all }}
+          PICKED: ${{ toJSON(inputs) }}
         run: |
-          if [ "$ALL" = true ]; then make update; else make update/site; fi
+          if [ "$ALL" = true ]; then
+            make update
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            make update/site
+          else
+            picked=$(jq -r '[to_entries[] | select(.value == true) | .key] | join(" ")' <<< "$PICKED")
+            # With no names, "nix flake update" updates everything.
+            if [ -z "$picked" ]; then echo "::error::Tick at least one input."; exit 1; fi
+            make update INPUTS="$picked"
+          fi
           git diff --quiet flake.lock || echo changed=true >> "$GITHUB_OUTPUT"
 
       # The same steps as check.yml.
