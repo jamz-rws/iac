@@ -12,6 +12,9 @@
 
   networking.hostName = "redwood";
   redwood.domain = "redwoodsociety.org";
+  # The house's router forwards the voice port here. This is where callers
+  # outside send the sound of Quark's voice rooms; the name follows ddns.nix.
+  services.quark.voiceAddress = "quark.redwoodsociety.org";
   # GitHub Pages redirected www to the bare domain; keep old links working.
   services.caddy.virtualHosts."www.redwoodsociety.org".extraConfig = ''
     redir https://redwoodsociety.org{uri} permanent
