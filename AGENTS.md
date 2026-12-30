@@ -159,7 +159,8 @@ specific to this server. The systemd service `quark` runs as the Linux
 user `quark` and uses its own database, also named `quark`, on the same PostgreSQL. It cannot read the `redwood`
 tables. It serves plain HTTP on port 8080, which
 the firewall keeps closed, and Caddy passes `quark.redwoodsociety.org` to it. The sound of chat's voice rooms does
-not go through Caddy: it uses UDP 41911, which the house's router also has to forward to this server. Uploaded files are
+not go through Caddy: it uses UDP 41911, which the house's router also has to forward to this server.
+`services.quark.voiceAddress` in `hosts/redwood/default.nix` tells callers outside the house where to send it. Uploaded files are
 in `/var/lib/quark` and are **not** in the nightly dump, which covers only the database. The `quark` input follows Quark's `nix-release`
 branch, which gets one commit per release, so the weekly update moves it to the newest release.
 
