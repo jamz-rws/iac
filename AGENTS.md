@@ -158,13 +158,15 @@ database must run as that Linux user. A compressed dump is written nightly at 02
 specific to this server. The systemd service `quark` runs as the Linux
 user `quark` and uses its own database, also named `quark`, on the same PostgreSQL. It cannot read the `redwood`
 tables. It serves plain HTTP on port 8080, which
-the firewall keeps closed, and Caddy passes `quark.redwoodsociety.org` to it. Uploaded files are in `/var/lib/quark`
-and are **not** in the nightly dump, which covers only the database. The `quark` input follows Quark's `nix-release`
+the firewall keeps closed, and Caddy passes `quark.redwoodsociety.org` to it. The sound of chat's voice rooms does
+not go through Caddy: it uses UDP 41911, which the house's router also has to forward to this server. Uploaded files are
+in `/var/lib/quark` and are **not** in the nightly dump, which covers only the database. The `quark` input follows Quark's `nix-release`
 branch, which gets one commit per release, so the weekly update moves it to the newest release.
 
 **Base (`modules/base.nix`).** SSH accepts keys only, never passwords, and never root. The single admin
 user is `jamz`, whose public key is in the file. `jamz` has no password, so `sudo` does not ask for one;
-the SSH key is the only credential. The firewall allows inbound TCP 22, 80, and 443 and nothing else.
+the SSH key is the only credential. The firewall allows inbound TCP 22, 80, and 443, and UDP 41911 for the
+sound of Quark's voice rooms (opened in `modules/quark.nix`), and nothing else.
 The clock is `America/Los_Angeles` because every user of the site is on Pacific time. The store is
 garbage-collected weekly, deleting generations older than 30 days.
 
