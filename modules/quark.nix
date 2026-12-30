@@ -21,6 +21,10 @@ in
       "reverse_proxy 127.0.0.1:${toString config.services.quark.port}";
   };
 
+  # The sound of voice rooms, which Caddy cannot carry. Encrypted end to end.
+  # The module's openFirewall would also open the web and casting ports.
+  networking.firewall.allowedUDPPorts = [ config.services.quark.voicePort ];
+
   # The module requires Postgres. Want it instead: if Postgres is late or
   # restarts, Quark keeps retrying. Five seconds apart, because systemd gives up
   # on a service that starts more than 5 times in 10 seconds.

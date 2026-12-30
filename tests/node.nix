@@ -59,6 +59,10 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("curl -sf http://localhost:8080/api/v0/health | grep -q '\"healthy\":true'", timeout=120)
     machine.succeed("curl -sf http://localhost:8080/ | grep -q flutter_bootstrap.js")
     machine.succeed("curl -sf -H 'Host: quark.localhost' http://localhost/ | grep -q flutter_bootstrap.js")
+    # Voice rooms' sound comes straight to Quark. Its web port stays closed.
+    rules = machine.succeed("iptables -S nixos-fw")
+    assert "-p udp -m udp --dport 41911 " in rules, rules
+    assert "--dport 8080 " not in rules, rules
     # Each service reaches only its own database.
     machine.succeed("runuser -u quark -- psql -tAc 'select 1' | grep -qx 1")
     table = machine.succeed(
